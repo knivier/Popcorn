@@ -1,97 +1,47 @@
-The core idea is that each "pop" is a module that can register itself with the kernel. Here's how it works in Popcorn v0.5 / v0.7:
+# Popcorn shell modules
 
-**Rust pops (v0.7):** All pops (Shimjapii, Spinner, Uptime, Memory, CPU, Sysinfo, Dolphin) live in `src/rust/popcorn_kernel/src/pops/`. They export the same `PopModule` C ABI and register via `rust_pops_register()`. Prefer `console_ffi` helpers (`print`, `println_color`, `error`, `CursorGuard`) over raw VGA writes.
+A pop is a kernel module that displays information or runs an interactive tool
+such as Dolphin. Pops use the same console as the shell. Drivers own the hardware
+state, and the FAT32 implementation lives in [fs](src/rust/popcorn_kernel/src/fs/).
 
-**Direction:** pops are UX/aggregation; durable I/O is drivers. The filesystem is no longer a pop: it is Rust FAT32 (`src/rust/popcorn_kernel/src/fs/`) on the selected block disk. Memory/CPU/clock are info drives (`mem`, `cpu`, `clock`); Sysinfo aggregates those drives. Halt/`hang` toys are gone.
+## How registration works
 
-1. The PopModule structure (in includes/pop_module.h) defines what a pop is:
+During [startup](src/core/init.c), C calls
+[`rust_pops_register()`](src/rust/popcorn_kernel/src/pops/mod.rs).
+The [Rust registry](src/rust/popcorn_kernel/src/pops/registry.rs) passes
+each module’s address to [`register_pop_module()`](src/core/pop_module.c).
+
+The C table stores pointers without copying the modules. It holds ten entries
+and silently skips further registrations. A module and its two C strings must
+remain valid for the lifetime of the kernel.
+
+The [C header](src/includes/pop_module.h) and [Rust ABI](src/rust/popcorn_kernel/src/abi.rs)
+describe the same layout.
+
 ```c
 typedef struct {
-    const char* name;        // Name of the pop module
-    const char* message;     // Message it will display
-    void (*pop_function)(unsigned int start_pos);  // Function that does the actual work
+    const char* name;
+    const char* message;
+    void (*pop_function)(unsigned int start_pos);
 } PopModule;
 ```
 
-2. We maintain a simple registry system in pop_module.c:
-```c
-static PopModule* modules[MAX_MODULES];  // Array to store all registered pops
-static int module_count = 0;            // Keep track of how many we have
-```
+`execute_all_pops()` calls the registered callbacks in order, advancing the
+starting position by one console row per callback. The shell dispatches named
+commands separately in [shell.c](src/core/shell.c).
 
-3. Console System Integration (v0.5+):
-   - All pops should use the console system (includes/console.h) instead of writing directly to VGA memory
-   - This ensures consistent behavior and prevents interference with user input
-   - Each pop must save and restore the console state (cursor position, color)
+## Adding a Rust pop
 
-4. To add a new pop, you:
-   - Create a new .c file (like beep_pop.c)
-   - Include console.h and utils.h
-   - Write your pop function with proper cursor save/restore
-   - Define a PopModule structure
-   - Register it in kmain() using register_pop_module()
-   - Add the .c file to `scripts/lib/kernel.sh` and the Python builders in `scripts/popcorn_build/`
+Start with [uptime.rs](src/rust/popcorn_kernel/src/pops/uptime.rs).
+Its callback reads the timer, formats the tick count into a fixed buffer and
+restores the cursor after printing.
 
-For example, if you wanted to add a new "beep" pop, you could create beep_pop.c:
-```c
-#include "includes/pop_module.h"
-#include "includes/console.h"
-#include "includes/utils.h"
-
-// Access console state to save/restore cursor
-extern ConsoleState console_state;
-
-void beep_pop_func(unsigned int start_pos) {
-    (void)start_pos;  // Unused parameter
-    
-    // Save current console state
-    unsigned int prev_x = console_state.cursor_x;
-    unsigned int prev_y = console_state.cursor_y;
-    unsigned char prev_color = console_state.current_color;
-    
-    // Display message at specific location
-    console_set_cursor(10, 5);
-    console_print_color("BEEP! BEEP!", CONSOLE_SUCCESS_COLOR);
-    
-    // Optional: Add a delay for visibility
-    util_delay(100);
-    
-    // Restore previous cursor/color so normal typing is unaffected
-    console_set_color(prev_color);
-    console_set_cursor(prev_x, prev_y);
-}
-
-const PopModule beep_module = {
-    .name = "beep",
-    .message = "BEEP! BEEP!",
-    .pop_function = beep_pop_func
-};
-```
-
-Then in kernel.c, just add:
-```c
-extern const PopModule beep_module;
-register_pop_module(&beep_module);
-```
-
-When the kernel runs:
-1. It boots up and initializes the console system
-2. During initialization, modules register themselves
-3. Pops can be called at any time to display information
-4. Each pop saves the cursor state, displays its content, then restores the cursor
-
-The system is designed so:
-- New pops can be added without changing existing code
-- Each pop can have its own styling (colors, messages, positions)
-- Pops are executed in registration order
-- The console system handles all screen management automatically
-- Cursor save/restore prevents pops from interfering with user input
-- Shared utilities (like util_delay) reduce code duplication
-
-Best Practices for Pop Development:
-- Always include console.h for display operations
-- Always save and restore console state (cursor position and color)
-- Mark unused parameters with (void)parameter to avoid warnings
-- Use console color constants (CONSOLE_SUCCESS_COLOR, etc.) for consistency
-- Use util_delay() from utils.h instead of creating your own delay function
-- Test that your pop doesn't interfere with keyboard input
+1. Add a file in [pops](src/rust/popcorn_kernel/src/pops/) and declare it in `mod.rs`.
+2. Define a static `PopModule` with NUL-terminated strings and an
+   `extern "C" fn(u32)` callback. Use `CursorGuard::save()` before changing
+   the cursor and call `restore()` on every return path.
+3. In `registry.rs`, pass the module’s address to `register_pop_module()`
+   alongside the other registrations.
+4. For a shell command, add the name, help text and handler in `shell.c`.
+5. Rebuild with `./scripts/core.sh all` and boot with `./scripts/core.sh run-uefi`.
+   Run the command twice, then type `help` to check the cursor and text colors.

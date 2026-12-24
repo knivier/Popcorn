@@ -34,7 +34,7 @@ __pycache__/
 slnx.sqlite
 FileContentIndex/
 v17/
-CoPilotIndices/
+.vs/
 VSWorkspaceState.json
 
 # Debug scratch

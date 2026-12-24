@@ -1,20 +1,13 @@
-# Popcorn — Project Roadmap
+# Popcorn kernel roadmap
 
-## Overview
+These notes track the public kernel through version 0.7. They include earlier
+plans and experiments. The [ExoCore design notes](roadmap-UTD.md) cover
+longer-term ideas.
 
-Popcorn is a modular x86-64 kernel framework for learning operating system development. It ships with a native UEFI loader, GRUB Multiboot2 ISO boot, an interactive in-kernel shell, and a pop-module extension system.
+On 3 October 2026, the QEMU tests covered both boot paths, the page fault
+dump and the four debug console markers (`I`, `B`, `S`, `2`).
 
-**Coding target met:** v0.7 — Rust driver network, screen backends, Rust pops, kbd/PCI, in-kernel catalog.
-
-**Next version:** v0.8 — block path (ramdisk → virtio-blk), thin remaining C I/O.
-
-**Verified:** 3 Oct 2026 — Phase 1–3 coding gates green in QEMU (`test-uefi`: `#PF` dump, GRUB+UEFI smoke, debugcon `I/B/S/2`). Process leftovers: pre-release marking, real-hardware boot.
-
-**Roadmap scope:** Phase 3 coding largely done. Next is Phase 4 block/storage. VFS, userspace, and a real NIC stack stay in Phase 5.
-
----
-
-## Maturity Snapshot
+## Subsystems
 
 | Area | Status | Verified in |
 |------|--------|-------------|
@@ -51,7 +44,7 @@ New kernel work lands in Rust unless it has to stay C/asm.
 
 C calls a small `extern "C"` surface (`driver_init`, `irq_dispatch`, `dev_read` / `dev_write`, `pop_register` / `pop_run`). Rust owns registration, probe, and class ops. Panic in Rust = serial dump + halt, same as a CPU exception.
 
-Do **not** rewrite `console.c` UX (scrollback, history, status bar) in the first Rust PR. Split the **backends** (0xB8000 CRTC + GOP blit) into drivers; keep the 80×25 cell API as a client of those drivers.
+The C console keeps scrollback, history and the status bar. Rust drivers handle VGA text and GOP framebuffer output.
 
 ---
 
@@ -126,7 +119,7 @@ Do **not** build the driver network until this subset is in place. Finish below;
 - [x] Per-task fd table; `SYS_OPEN` / `READ` / `WRITE` / `IOCTL` go through `dev_*`, not the console
 - [x] `SYS_SLEEP` / `SYS_YIELD` on scheduler wait queues (IRQ wake)
 
-### Memory architecture (do before heavy v0.8 block / userspace)
+### Memory prerequisites for storage and user space
 
 Why DRAM looked “stuck at 1 GiB”: QEMU `-m 1024` **and** a PMM bitmap hard-capped at the first gigabyte. Boot already identity-mapped 64 GiB; the allocator simply refused to track the rest.
 
@@ -140,7 +133,7 @@ Why DRAM looked “stuck at 1 GiB”: QEMU `-m 1024` **and** a PMM bitmap hard
 - [x] 2 MiB PDE splitter — `vmm_map_4k` can overlay identity/direct-map windows
 - [ ] User VA mappings with `VMM_PTE_US` in PML4[1..] (ring 3 prep; identity still shared at PML4[0])
 
-### Can slip to v0.8+
+### Deferred work
 
 - [ ] `#PF` policy: demand-zero / guard / COW hooks
 - [ ] DMA helper (contiguous, below 4 GiB) — stub exists in Rust `dma.rs`
@@ -156,7 +149,7 @@ Why DRAM looked “stuck at 1 GiB”: QEMU `-m 1024` **and** a PMM bitmap hard
 
 ## Phase 3 — v0.7: Rust crate, driver network, screen, pops
 
-**Current focus.** `kernel.c` is thin (`kmain`); IDT/kbd/shell live in their own C files. Rust drive network starts `null`/`zero`/`ttyS0`/`tty0`/`fb0` at boot (`init_drive`); shell `drive`/`init_drive`/`dev` commands. Display (VGA CRTC + GOP font blit) is the Rust screen drive — `console.c` only calls `rust_screen_*`.
+`kernel.c` is thin (`kmain`); IDT/kbd/shell live in their own C files. Rust drive network starts `null`/`zero`/`ttyS0`/`tty0`/`fb0` at boot (`init_drive`); shell `drive`/`init_drive`/`dev` commands. Display (VGA CRTC + GOP font blit) is the Rust screen drive — `console.c` only calls `rust_screen_*`.
 
 ### 3.1 Rust build (do first)
 
@@ -225,7 +218,7 @@ Today every `console_putchar` eventually writes either VGA memory at `0xB8000` (
 
 C registry is a 10-slot array and `void (*pop_function)(unsigned int)`. Rust keeps that ABI so `init.c` can register either side during the transition.
 
-**Split (current intent):** pops are UX/aggregation; durable I/O and hardware state live in drivers.
+Pops display information and handle input. Drivers own I/O and hardware state.
 - Filesystem is now Rust FAT32 (`fs/`) over the **block drivers** (ramdisk / virtio / NVMe / USB MSC); the old in-memory FS pop is gone.
 - Memory / CPU are **drivers** (or drive-backed info); pops (or shell) call them.
 - Sysinfo is a **pop** that aggregates multiple drive/info commands.
@@ -263,7 +256,7 @@ C registry is a 10-slot array and `void (*pop_function)(unsigned int)`. Rust kee
 
 ---
 
-## Phase 4 — v0.8: remaining drivers
+## Phase 4 — Remaining drivers
 
 Refactor the rest of Phase 0 I/O, then storage.
 
@@ -328,28 +321,6 @@ Depends on the driver network; not scheduled:
 
 ---
 
-## Suggested sequence (preparing for v0.7)
-
-| Step | What | Language | Done when |
-|------|------|----------|-----------|
-| 1 | Exception dump + CI + readme + single task pool | C + Actions | QEMU `#PF` prints CR2; `test-uefi` in CI |
-| 2 | Rust crate skeleton + `rust_init` | Rust | `libpopcorn_kernel.a` links; boot prints `Rust active` |
-| 3 | Driver network + IRQ table | Rust (+ C IDT trampoline) | PIT/keyboard register instead of hard-coded gates |
-| 4 | `/dev/tty0` + `/dev/fb0`; console is a client | Rust | No CRTC/GOP loops in `console.c` |
-| 5 | Rust pops: shimjapii, spinner, uptime | Rust | C files removed from the link line |
-| 6 | Serial + null/zero; `mon -list` | Rust | Boot logs through `/dev/ttyS0` |
-| 7 | (v0.8) kbd, ramdisk, PCI, virtio-blk | Rust | Sectors in QEMU |
-
-Assuming ~10–15 hours/week:
-
-| Phase | Duration | Version |
-|-------|----------|---------|
-| Phase 1 leftovers + crate link | 3–6 weeks | v0.6 (crate + dumps) |
-| Driver network + screen + first Rust pops | 2–3 months | **v0.7** |
-| Remaining drivers + virtio-blk | 3–4 months | v0.8 |
-
----
-
 ## Version targets
 
 | Version | Milestone |
@@ -357,7 +328,6 @@ Assuming ~10–15 hours/week:
 | v0.5 | Shipped: dual boot, shell, pops, prototype MM/sched/syscalls |
 | v0.6 | Exception dumps, CI, Rust crate links, IRQ table |
 | **v0.7** | Driver network in Rust; screen via `/dev/tty0` + `/dev/fb0`; first Rust pops; serial/null devices |
-| v0.8 | Keyboard + block + PCI; virtio-blk in QEMU; remaining C I/O gone from `core/` |
 
 ---
 
@@ -368,5 +338,5 @@ When opening a PR against this roadmap:
 1. Reference the phase and checkbox (e.g. "Phase 3.3 — `/dev/fb0`").
 2. New drivers register through the Rust `driver_register` path — no new raw port I/O in `src/core/`.
 3. New pops are Rust and register via `rust_pops_register`. Prefer `console_ffi` + `CursorGuard` (`pop.md`).
-4. Do not rewrite boot, context switch, or the shell loop “because Rust” — those stay C/asm until a later version names them.
+4. Keep startup, context switching and the shell loop in C and assembly.
 5. Update this file when a phase’s exit criteria are met.

@@ -7,25 +7,11 @@
 **Baseline commit:** `7f9ceb9c7d21770b0b4407ed829f61a03191d3fa`, 2025-10-17
 **Release tip (at time of writing):** `1cdcf3909055e16355edf558a5a06bc6a368b95e` — *Merge pull request #7 from knivier/finaladdits*, 2026-03-10
 
-Release 0.5 spans the evolution of Popcorn from **heavy console and filesystem work** through the **x86-64 bring-up**, **new build/ISO/QEMU workflow**, **preemption and scheduling**, **system call surface expansion**, and **stability/security hardening**.
+Popcorn 0.5 boots on x86-64 PCs from an ISO. For USB boot, use Ventoy with Secure Boot disabled. Hardware coverage is limited, so QEMU is a good place to try it first.
 
-The best thing Popcorn now has to offer, is any user with an x64 PC can now boot into the ISO and try Popcorn. To try, load the ISO onto a USB stick (recommended to use Ventoy) and make sure secure boot is off. Have fun! General system compatibility is likely, but edge cases haven't been tested. This update spans a year of work, sweat, and tears, and h as been the epitimy of updates.
+The kernel can switch tasks, handle timer interrupts and report CPU and memory information. The shell gained scrollback, command history and tab completion. PR #5 expanded the filesystem and Dolphin editor.
 
----
-
-### Highlights
-
-- **Console subsystem matured**: rendering, formatting, input handling, scrollback, history, tab completion, and a long series of correctness fixes (including a keyboard double-processing bug).
-- **Filesystem and “Dolphin” UX**: richer file operations, editor behavior, navigation, validation, and filesystem-related error handling; merged via **PR #5** (`filesys_improvements`).
-- **Official x64 conversion path**: kernel packaged as an **ISO** and run under **QEMU** separately; **Python-based builder** oriented toward Fedora workflows.
-- **Hardware introspection**: extended memory map handling, CPU frequency detection, CPU detection, CPUID support, multiboot info persistence, and `sysinfo`-style commands.
-- **Kernel architecture growth**: interrupt-driven design, timers, memory management, scheduler, syscall interface, initialization split, and a working **task switch**.
-- **Syscall expansion**: `fork`, `wait`, `mmap`, `munmap`, `stat`, `ioctl` implementations with integration and error-handling emphasis.
-- **Engineering quality**: refactors for typos/debug clutter/shadowing, shared constants/utilities consolidation, bug fixes, and security-oriented fixes.
-
----
-
-### Console, terminal UX, and input
+### Console and keyboard
 
 - Major console display fixes and formatting improvements.
 - Fixed keyboard interrupt handling where the handler could **double-process** input.
@@ -110,7 +96,7 @@ The best thing Popcorn now has to offer, is any user with an x64 PC can now boot
 
 ### Full commit appendix (chronological)
 
-*Range:* `7f9ceb9c7d21770b0b4407ed829f61a03191d3fa..HEAD` (exclusive of baseline; oldest → newest)
+*Range:* `7f9ceb9c7d21770b0b4407ed829f61a03191d3fa..1cdcf3909055e16355edf558a5a06bc6a368b95e` (exclusive of baseline; oldest → newest)
 
 | Commit | Date | Author | Subject |
 |--------|------|--------|---------|
@@ -151,10 +137,3 @@ The best thing Popcorn now has to offer, is any user with an x64 PC can now boot
 | `7c14dfb` | 2025-11-14 | Knivier | point check |
 | `bbb4fda` | 2026-01-15 | Knivier | f43 build work |
 | `1cdcf39` | 2026-03-10 | Knivier | Merge pull request #7 from knivier/finaladdits |
-
----
-
-### Notes for readers upgrading to 0.5
-
-- This changelog is generated from **git history** and commit subjects; it intentionally reflects what was recorded at commit time (including typos present in original messages).
-- If you need a stricter “semantic versioning” changelog (Added/Changed/Fixed with issue links), tell me your preferred link format (GitHub compare URL, issue prefixes, etc.) and I can reshape this document accordingly.

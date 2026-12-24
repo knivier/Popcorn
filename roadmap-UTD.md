@@ -1,21 +1,13 @@
-# Popcorn — ExoCore Master Build Checklist
+# ExoCore design notes
 
-## Legend
+This is a working design for Popcorn. The kernel would track ownership of
+memory, CPU time and devices, check access rights and revoke them when needed.
+Libraries and user services would choose allocation, filesystem and networking
+policies.
 
-- `[x]` — already implemented or substantially present
-- `[ ]` — not finished / must verify
-- `*Name` — **Popcorn-specific design or proposed custom name**
-- Unstarred names such as `GDT`, `TSS`, `ELF`, `APIC`, `PCIe` are standard mechanisms
-- **GATE** — do not seriously build the next layer until this works
-- **OPTIONAL** — not necessary for the initial ExoCore
-
----
-
-# Architectural North Star
-
-Popcorn is **not trying to become Linux**.
-
-The intended hierarchy is:
+Checked items were at least partly implemented when these notes were written.
+Open items include untested work. An asterisk marks a proposed Popcorn name.
+Each gate lists checks for the next phase.
 
 ```text
 Applications
@@ -46,19 +38,7 @@ Applications
             Hardware
 ```
 
-The kernel should increasingly answer:
-
-> “Who owns this resource, and are they allowed to perform this operation?”
-
-instead of:
-
-> “What filesystem policy, allocator policy, network policy, process policy, and device policy should everyone use?”
-
-Higher-level policy belongs in libraries, services, and personalities.
-
----
-
-# PHASE 0 — Freeze the Ground Truth
+# Phase 0. Document the current kernel
 
 ## 0.1 Create one architecture document
 
@@ -75,9 +55,7 @@ Higher-level policy belongs in libraries, services, and personalities.
 
 ## 0.2 Pick placeholder Popcorn names
 
-Suggested names:
-
-ABI's are pipelines for ring3 -> ring 0 access
+The ABI defines how Ring 3 code requests a service from Ring 0.
 
 - [ ] `*Core` — minimal privileged ExoCore
 - [ ] `*SecurePipe` — common syscall/application ABI
@@ -101,15 +79,11 @@ ABI's are pipelines for ring3 -> ring 0 access
 - [ ] `*PopPkg` — package/application format
 - [ ] `*PopManifest` — application/resource manifest
 
-These are placeholders. Rename freely.
-
 ---
 
-# PHASE 1 — Repair Current Hardware Reliability
+# Phase 1. Repair Current Hardware Reliability
 
-# 1.1 Real-hardware block write debugging
-
-Do this before expanding storage.
+## 1.1 Real-hardware block write debugging
 
 - [ ] Select a disposable USB/storage target
 - [ ] Confirm correct physical device is selected
@@ -163,7 +137,7 @@ Do this before expanding storage.
 
 ---
 
-# PHASE 2 — Correct the Interrupt Foundation
+# Phase 2. Correct the Interrupt Foundation
 
 ## 2.1 PIC cleanup
 
@@ -179,8 +153,6 @@ Do this before expanding storage.
 - [x] Add spurious IRQ7 detection
 - [x] Add spurious IRQ15 detection
 - [x] Record unexpected IRQ count
-
-DONE!
 
 ## 2.2 PIT correction
 
@@ -207,7 +179,7 @@ DONE!
 
 ---
 
-# PHASE 3 — Standardize Interrupt Entry
+# Phase 3. Standardize Interrupt Entry
 
 ## 3.1 Define one interrupt frame
 
@@ -312,7 +284,7 @@ Add dedicated handlers for:
 
 ---
 
-# PHASE 4 — Rebuild Context Switching Properly
+# Phase 4. Rebuild Context Switching Properly
 
 ## 4.1 Separate concepts
 
@@ -345,8 +317,6 @@ Stop treating all of these as one object:
 - [ ] Verify stack pointer survives
 
 ## 4.4 Kernel task trampoline
-
-Suggested custom name:
 
 - [ ] `*PopTaskEntry`
 
@@ -393,13 +363,13 @@ Tasks:
 
 ---
 
-# PHASE 5 — Clean the GDT/TSS Design
+# Phase 5. Clean the GDT/TSS Design
 
 ## 5.1 Standard selector map
 
 Eliminate magic numbers.
 
-Suggested layout:
+Proposed layout:
 
 ```text
 0x00  null
@@ -435,7 +405,7 @@ Suggested layout:
 
 ---
 
-# PHASE 6 — Build the Ring-3 Memory Boundary
+# Phase 6. Build the Ring-3 Memory Boundary
 
 ## 6.1 User mappings
 
@@ -451,7 +421,7 @@ Suggested layout:
 - [ ] Ensure U/S bit propagates through PT
 - [ ] Ensure kernel mappings remain supervisor-only
 
-Suggested custom wrapper:
+Proposed custom wrapper:
 
 - [ ] `*PopSpaceMap()`
 - [ ] `*PopSpaceUnmap()`
@@ -507,7 +477,7 @@ During scheduling:
 
 ---
 
-# PHASE 7 — First Ring-3 Program
+# Phase 7. First Ring-3 Program
 
 Do **not** involve ELF yet.
 
@@ -550,7 +520,7 @@ Do **not** involve ELF yet.
 
 ---
 
-# PHASE 8 — Build the Real \*PopABI
+# Phase 8. Build the Real \*PopABI
 
 ## 8.1 Repair `int 0x80`
 
@@ -565,7 +535,7 @@ Do **not** involve ELF yet.
 - [ ] Preserve return value in RAX
 - [ ] Return to user with `iretq`
 
-Suggested ABI:
+Proposed ABI:
 
 ```text
 rax = syscall number
@@ -605,8 +575,6 @@ Create:
 - [ ] overflow checking
 - [ ] canonical-address validation
 
-Suggested custom names:
-
 - [ ] `*PopCopyIn`
 - [ ] `*PopCopyOut`
 
@@ -627,11 +595,9 @@ Suggested custom names:
 
 ---
 
-# PHASE 9 — User Process / Protection Domain Model
+# Phase 9. User Process / Protection Domain Model
 
-Avoid blindly cloning Unix `process`.
-
-Suggested fundamental abstraction:
+Use a protection domain to group resources.
 
 - [ ] `*PopRealm`
 
@@ -659,7 +625,7 @@ A `*PopRealm` owns:
 - [ ] release user stacks
 - [ ] remove scheduler entries
 
-Suggested API:
+Proposed API:
 
 - [ ] `*realm_create`
 - [ ] `*realm_destroy`
@@ -678,7 +644,7 @@ Suggested API:
 
 ---
 
-# PHASE 10 — ELF64 Loader
+# Phase 10. ELF64 Loader
 
 ## 10.1 ELF parsing
 
@@ -704,7 +670,7 @@ Suggested API:
 - [ ] Build initial stack
 - [ ] Map guard page
 
-Suggested custom loader:
+Proposed custom loader:
 
 - [ ] `*PopLoad`
 
@@ -724,13 +690,11 @@ Suggested custom loader:
 
 ---
 
-# PHASE 11 — User Runtime
+# Phase 11. User Runtime
 
 ## 11.1 Build `*LibPop`
 
-Do not begin with libc.
-
-Start with:
+Implement the runtime primitives before adding libc.
 
 - [ ] raw syscall wrappers
 - [ ] `debug_write`
@@ -753,20 +717,14 @@ Start with:
 - [ ] Call application `main`
 - [ ] call `exit` if main returns
 
-Suggested names:
-
 - [ ] `*PopStart`
 - [ ] `*PopMain`
 
 ---
 
-# PHASE 12 — Introduce \*PopCaps
-
-This is the start of the actual ExoCore transformation.
+# Phase 12. Introduce \*PopCaps
 
 ## 12.1 Capability identifier
-
-Suggested:
 
 ```c
 typedef uint64_t PopCap;
@@ -791,7 +749,7 @@ Each entry should track:
 
 ## 12.3 Rights
 
-Suggested generic rights:
+Proposed generic rights:
 
 - [ ] READ
 - [ ] WRITE
@@ -838,7 +796,7 @@ Later:
 
 ---
 
-# PHASE 13 — \*PopMem: Memory as an Exo Resource
+# Phase 13. \*PopMem: Memory as an Exo Resource
 
 The kernel should manage physical protection.
 
@@ -852,8 +810,6 @@ The userspace allocator should manage allocation policy.
 - [ ] pinning state
 - [ ] DMA suitability
 - [ ] mapped address spaces
-
-Suggested:
 
 - [ ] `*PopMem`
 
@@ -893,11 +849,9 @@ Tasks:
 
 ---
 
-# PHASE 14 — \*PopEvents
+# Phase 14. \*PopEvents
 
-Do not build Unix signals first.
-
-Create a simple event mechanism.
+Start with an event counter and a wait queue.
 
 ## 14.1 Event object
 
@@ -906,8 +860,6 @@ Create a simple event mechanism.
 - [ ] pending count/state
 - [ ] owning realm
 - [ ] capability
-
-Suggested:
 
 - [ ] `*PopEvent`
 
@@ -929,13 +881,9 @@ Suggested:
 
 ---
 
-# PHASE 15 — \*PopPorts: IPC
+# Phase 15. \*PopPorts: IPC
 
-Do not automatically reproduce pipes/sockets/message queues.
-
-Build one Popcorn primitive.
-
-Suggested:
+Use one IPC primitive for message delivery.
 
 - [ ] `*PopPort`
 
@@ -972,7 +920,7 @@ Suggested:
 
 ---
 
-# PHASE 16 — \*PopGrants and Resource Delegation
+# Phase 16. \*PopGrants and Resource Delegation
 
 ## 16.1 Delegation
 
@@ -980,8 +928,6 @@ Suggested:
 - [ ] parent can derive reduced-right child capability
 - [ ] child cannot increase rights
 - [ ] capability inheritance rules defined
-
-Suggested:
 
 - [ ] `*PopGrant`
 
@@ -1006,7 +952,7 @@ Suggested:
 
 ---
 
-# PHASE 17 — Define the True \*ExoABI
+# Phase 17. Define the True \*ExoABI
 
 This becomes the low-level OS interface.
 
@@ -1062,15 +1008,13 @@ Later:
 
 ---
 
-# PHASE 18 — Turn Current Monolithic APIs into a Personality
+# Phase 18. Turn Current Monolithic APIs into a Personality
 
-Do not throw your existing work away.
-
-Create:
+Keep existing APIs in a compatibility layer.
 
 - [ ] `*PopCompat`
 
-`*PopCompat` initially contains your familiar APIs:
+`*PopCompat` initially provides these calls.
 
 - [ ] open
 - [ ] read
@@ -1085,29 +1029,11 @@ Initially some may still call kernel services.
 
 Gradually move them into `*LibPop`.
 
-The target becomes:
-
-```text
-application
-    ↓
-*PopCompat
-    ↓
-*LibPop
-    ↓
-*ExoABI
-```
-
-instead of:
-
-```text
-application
-    ↓
-huge kernel syscall API
-```
+Applications call `*PopCompat`, which uses `*LibPop` to reach `*ExoABI`.
 
 ---
 
-# PHASE 19 — Move FD Policy into \*LibPop
+# Phase 19. Move FD Policy into \*LibPop
 
 ## 19.1 Userspace FD table
 
@@ -1136,15 +1062,11 @@ LibPop:
 
 ---
 
-# PHASE 20 — Filesystem as Policy
+# Phase 20. Filesystem as Policy
 
-You already have FAT32 code.
-
-Do not discard it.
+Reuse the FAT32 implementation.
 
 ## 20.1 Define raw block resource
-
-Suggested:
 
 - [ ] `*PopBlock`
 
@@ -1156,8 +1078,6 @@ Capability contains rights to:
 - [ ] query geometry
 
 ## 20.2 First userspace filesystem
-
-Suggested:
 
 - [ ] `*PopFS`
 
@@ -1186,15 +1106,11 @@ app
 *PopBlock
 ```
 
-or potentially link filesystem logic directly.
-
-Decide which becomes your default architecture.
+An alternative is to link the filesystem directly into the application.
 
 ## 20.4 VFS decision
 
-Do not automatically build Linux VFS.
-
-Choose:
+Options for path resolution
 
 - [ ] no global VFS
 - [ ] LibPop VFS
@@ -1206,7 +1122,7 @@ Mark final choice in architecture docs.
 
 ---
 
-# PHASE 21 — Modern Interrupt Platform
+# Phase 21. Modern Interrupt Platform
 
 ## ACPI
 
@@ -1249,7 +1165,7 @@ Later:
 
 ---
 
-# PHASE 22 — \*PopIRQ Resource Model
+# Phase 22. \*PopIRQ Resource Model
 
 ## Kernel
 
@@ -1271,7 +1187,7 @@ Do **not** allow arbitrary interrupt-controller programming from userspace.
 
 ---
 
-# PHASE 23 — MMIO and I/O Capabilities
+# Phase 23. MMIO and I/O Capabilities
 
 ## \*PopIO
 
@@ -1297,7 +1213,7 @@ Do **not** allow arbitrary interrupt-controller programming from userspace.
 
 ---
 
-# PHASE 24 — Userspace Drivers
+# Phase 24. Userspace Drivers
 
 Do this selectively.
 
@@ -1315,11 +1231,9 @@ Later:
 - [ ] network driver
 - [ ] block driver
 
-Do not move boot-critical hardware immediately.
+Keep boot-critical drivers in the kernel during the initial migration.
 
 ## Driver service design
-
-Suggested:
 
 - [ ] `*PopDrive`
 
@@ -1334,7 +1248,7 @@ Driver exposes protocol through `*PopPort`.
 
 ---
 
-# PHASE 25 — IOMMU Before Untrusted DMA
+# Phase 25. IOMMU Before Untrusted DMA
 
 For true hardware isolation:
 
@@ -1352,8 +1266,6 @@ For true hardware isolation:
 - [ ] revoke mappings
 - [ ] invalidate IOTLB
 
-Suggested:
-
 - [ ] `*PopDMA`
 
 Without this:
@@ -1362,9 +1274,7 @@ Without this:
 
 ---
 
-# PHASE 26 — Networking
-
-Don't copy Linux socket internals unless useful.
+# Phase 26. Networking
 
 ## 26.1 Network driver
 
@@ -1376,8 +1286,6 @@ Don't copy Linux socket internals unless useful.
 - [ ] packet send/receive
 
 ## 26.2 Userspace network stack
-
-Suggested:
 
 - [ ] `*PopNet`
 
@@ -1397,9 +1305,7 @@ Then:
 
 ## 26.3 Application API
 
-Design your own object model first.
-
-Possible:
+Proposed network objects
 
 ```text
 *NetEndpoint
@@ -1411,14 +1317,14 @@ Compatibility sockets can be a LibPop wrapper.
 
 ---
 
-# PHASE 27 — Graphics
+# Phase 27. Graphics
 
 ## Framebuffer ownership
 
 - [ ] expose framebuffer capability safely
 - [ ] allow graphics service to map framebuffer
 
-Suggested compositor:
+Proposed compositor:
 
 - [ ] `*PopGraph`
 
@@ -1437,17 +1343,15 @@ Suggested compositor:
 
 ## Window model
 
-Invent your own terminology if desired:
+Proposed window objects
 
 - [ ] `*PopSurface`
 - [ ] `*PopView`
 - [ ] `*PopScene`
 
-No requirement to copy X11/Wayland.
-
 ---
 
-# PHASE 28 — Input System
+# Phase 28. Input System
 
 ## Keyboard
 
@@ -1468,13 +1372,13 @@ No requirement to copy X11/Wayland.
 - [ ] USB HID
 - [ ] touch input
 
-Suggested userspace protocol:
+Proposed userspace protocol:
 
 - [ ] `*PopInput`
 
 ---
 
-# PHASE 29 — Time System
+# Phase 29. Time System
 
 Replace PIT dependence.
 
@@ -1486,8 +1390,6 @@ Replace PIT dependence.
 - [ ] PIT fallback
 
 ## Define clocks
-
-Suggested:
 
 - [ ] `*PopMonoTime`
 - [ ] `*PopWallTime`
@@ -1502,7 +1404,7 @@ Implement:
 
 ---
 
-# PHASE 30 — SMP
+# Phase 30. SMP
 
 Do this after single-core architecture is solid.
 
@@ -1520,8 +1422,6 @@ Do this after single-core architecture is solid.
 - [ ] current task pointer
 - [ ] runqueue
 - [ ] scheduler state
-
-Suggested:
 
 - [ ] `*PopCPU`
 
@@ -1542,7 +1442,7 @@ Suggested:
 
 ---
 
-# PHASE 31 — FPU/SIMD State
+# Phase 31. FPU/SIMD State
 
 - [ ] CPUID capabilities
 - [ ] enable SSE
@@ -1555,7 +1455,7 @@ Suggested:
 
 ---
 
-# PHASE 32 — Security Hardening
+# Phase 32. Security Hardening
 
 ## Memory
 
@@ -1591,13 +1491,9 @@ Suggested:
 
 ---
 
-# PHASE 33 — \*PopManifest Application Model
+# Phase 33. \*PopManifest Application Model
 
-Don't make “ELF file = complete application identity.”
-
-Create a manifest.
-
-Suggested:
+Store the application identity in a manifest alongside the executable.
 
 - [ ] `*PopManifest`
 
@@ -1618,7 +1514,7 @@ Kernel or launcher decides which resources to grant.
 
 ---
 
-# PHASE 34 — \*PopPkg Package Format
+# Phase 34. \*PopPkg Package Format
 
 Possible package:
 
@@ -1642,15 +1538,9 @@ Tasks:
 - [ ] uninstall
 - [ ] dependency metadata
 
-Do not blindly clone `.deb`, RPM, Flatpak, or AppImage.
-
-Learn from them, then make a Popcorn-native model.
-
 ---
 
-# PHASE 35 — Application Launcher
-
-Suggested:
+# Phase 35. Application Launcher
 
 - [ ] `*PopLaunch`
 
@@ -1668,7 +1558,7 @@ Responsibilities:
 
 ---
 
-# PHASE 36 — Namespaces Without Unix Assumptions
+# Phase 36. Namespaces Without Unix Assumptions
 
 Decide whether Popcorn needs a universal path tree.
 
@@ -1695,9 +1585,7 @@ Tasks:
 
 ---
 
-# PHASE 37 — Service Discovery
-
-Suggested:
+# Phase 37. Service Discovery
 
 - [ ] `*PopHub`
 
@@ -1724,9 +1612,7 @@ logging
 
 ---
 
-# PHASE 38 — Logging and Diagnostics
-
-Suggested:
+# Phase 38. Logging and Diagnostics
 
 - [ ] `*PopLog`
 
@@ -1750,9 +1636,7 @@ Suggested:
 
 ---
 
-# PHASE 39 — Debugger Support
-
-Suggested:
+# Phase 39. Debugger Support
 
 - [ ] `*PopDbg`
 
@@ -1770,7 +1654,7 @@ Implement:
 
 ---
 
-# PHASE 40 — Boot Evolution
+# Phase 40. Boot Evolution
 
 Keep current boot paths working.
 
@@ -1783,17 +1667,15 @@ Keep current boot paths working.
 - [ ] boot path supplies ACPI root
 - [ ] boot path supplies init package/device
 
-Suggested handoff:
+Proposed handoff:
 
 - [ ] `*PopBootInfo`
 
 ---
 
-# PHASE 41 — Root/System Realm
+# Phase 41. Root/System Realm
 
-Instead of assuming PID 1 semantics, define your own bootstrap realm.
-
-Suggested:
+Define the capabilities of the first realm at boot.
 
 - [ ] `*RootRealm`
 
@@ -1810,13 +1692,11 @@ Kernel remains more primitive.
 
 ---
 
-# PHASE 42 — Resource Manager Policy
+# Phase 42. Resource Manager Policy
 
 Exokernels still need resource arbitration.
 
 But policy can live outside the kernel.
-
-Suggested:
 
 - [ ] `*PopBroker`
 
@@ -1832,7 +1712,7 @@ Kernel merely enforces decisions.
 
 ---
 
-# PHASE 43 — CPU Scheduling as Exo Mechanism
+# Phase 43. CPU Scheduling as Exo Mechanism
 
 Eventually split scheduler mechanism from policy.
 
@@ -1850,7 +1730,7 @@ Userspace can influence:
 - [ ] CPU affinity
 - [ ] scheduling groups
 
-Suggested API:
+Proposed API:
 
 - [ ] `*PopSched`
 
@@ -1858,7 +1738,7 @@ Do not expose unsafe arbitrary CPU control.
 
 ---
 
-# PHASE 44 — Persistent Storage Model
+# Phase 44. Persistent Storage Model
 
 Rather than making the kernel understand every file:
 
@@ -1876,11 +1756,9 @@ Could represent durable named objects without forcing Unix inode semantics.
 
 ---
 
-# PHASE 45 — Compatibility Personality
+# Phase 45. Compatibility Personality
 
-Only now decide how much familiar Unix-like behavior you actually want.
-
-Suggested:
+Choose which Unix interfaces the compatibility layer supports.
 
 - [ ] `*PopCompat`
 
@@ -1896,11 +1774,9 @@ Possible compatibility features:
 - [ ] POSIX-ish errno
 - [ ] sockets wrapper
 
-This is a **personality**, not the operating system's fundamental architecture.
-
 ---
 
-# PHASE 46 — Native Popcorn Application API
+# Phase 46. Native Popcorn Application API
 
 Build something that actually differentiates Popcorn.
 
@@ -1915,7 +1791,7 @@ Potential native primitives:
 - [ ] direct device capabilities for trusted apps
 - [ ] capability-safe service discovery
 
-Suggested user-facing API:
+Proposed user-facing API:
 
 ```c
 PopCap display = pop_service("graph");
@@ -1923,13 +1799,9 @@ PopCap surface = pop_call(display, CREATE_SURFACE, ...);
 PopCap timer   = pop_event_timer(...);
 ```
 
-instead of forcing every program through Unix-style file semantics.
-
 ---
 
-# PHASE 47 — Native SDK
-
-Suggested:
+# Phase 47. Native SDK
 
 - [ ] `*PopSDK`
 
@@ -1957,7 +1829,7 @@ Names can change.
 
 ---
 
-# PHASE 48 — Rust Native API
+# Phase 48. Rust Native API
 
 Create safe wrappers around raw capabilities.
 
@@ -1976,7 +1848,7 @@ Ensure unsafe resource operations remain explicitly unsafe.
 
 ---
 
-# PHASE 49 — C Native API
+# Phase 49. C Native API
 
 Provide a straightforward alternative:
 
@@ -1996,11 +1868,9 @@ pop_result_t
 
 ---
 
-# PHASE 50 — Self-hosted Shell
+# Phase 50. Self-hosted Shell
 
-Eventually move your shell out of Ring 0.
-
-Suggested:
+Move the shell into Ring 3.
 
 - [ ] `*PopShell`
 
@@ -2021,9 +1891,7 @@ Eventually:
 
 ---
 
-# PHASE 51 — User-Space System Monitor
-
-Suggested:
+# Phase 51. User-Space System Monitor
 
 - [ ] `*PopScope`
 
@@ -2040,11 +1908,9 @@ Show:
 - [ ] network
 - [ ] logs
 
-This will make debugging the ExoCore far easier.
-
 ---
 
-# PHASE 52 — Audio
+# Phase 52. Audio
 
 Eventually:
 
@@ -2055,15 +1921,13 @@ Eventually:
 - [ ] app streams
 - [ ] mixer
 
-Suggested:
-
 - [ ] `*PopAudio`
 
 Kernel should not need to understand “application volume.”
 
 ---
 
-# PHASE 53 — Networking Service Ecosystem
+# Phase 53. Networking Service Ecosystem
 
 Once `*PopNet` exists:
 
@@ -2087,7 +1951,7 @@ Apps without network capability simply cannot access it.
 
 ---
 
-# PHASE 54 — GUI Application Model
+# Phase 54. GUI Application Model
 
 `*PopGraph` capabilities could grant:
 
@@ -2101,7 +1965,7 @@ App does not receive raw framebuffer unless explicitly granted.
 
 ---
 
-# PHASE 55 — Sandboxing
+# Phase 55. Sandboxing
 
 Capabilities make this much cleaner than Unix UID assumptions.
 
@@ -2115,13 +1979,11 @@ Profiles:
 - [ ] no raw device access
 - [ ] restricted CPU/memory budget
 
-Suggested:
-
 - [ ] `*PopProfile`
 
 ---
 
-# PHASE 56 — Crash Isolation
+# Phase 56. Crash Isolation
 
 - [ ] detect user fault
 - [ ] terminate faulty task
@@ -2135,7 +1997,7 @@ Kernel stays alive.
 
 ---
 
-# PHASE 57 — Driver Crash Recovery
+# Phase 57. Driver Crash Recovery
 
 For userspace drivers:
 
@@ -2147,11 +2009,9 @@ For userspace drivers:
 - [ ] restart driver realm
 - [ ] reconnect clients
 
-This is a major advantage over a purely monolithic architecture.
-
 ---
 
-# PHASE 58 — Updates / System Images
+# Phase 58. Updates / System Images
 
 Design deliberately.
 
@@ -2162,17 +2022,13 @@ Possible model:
 - [ ] atomic update slot
 - [ ] rollback
 
-Suggested:
-
 - [ ] `*PopImage`
-
-Avoid reinventing a mutable `/usr` unless you actually want it.
 
 ---
 
-# PHASE 59 — Filesystem Strategy Decision
+# Phase 59. Filesystem Strategy Decision
 
-Choose your own model.
+Storage options
 
 Potential long-term options:
 
@@ -2185,19 +2041,15 @@ Potential long-term options:
 
 If creating native FS:
 
-Suggested:
-
 - [ ] `*PopFS2`
 
 But do this much later than Ring 3/ExoCore.
 
 ---
 
-# PHASE 60 — Custom Native Filesystem, OPTIONAL
+# Phase 60. Custom Native Filesystem, OPTIONAL
 
-Only if it becomes a meaningful goal.
-
-Features:
+Candidate features
 
 - [ ] 64-bit addressing
 - [ ] journaling or copy-on-write
@@ -2210,11 +2062,9 @@ Features:
 - [ ] atomic rename
 - [ ] crash recovery
 
-Do not build this merely because “OSes need filesystems.”
-
 ---
 
-# PHASE 61 — Virtual Memory Advanced Features
+# Phase 61. Virtual Memory Advanced Features
 
 After basic userspace:
 
@@ -2227,13 +2077,13 @@ After basic userspace:
 - [ ] page aging
 - [ ] swapping only if actually desired
 
-Suggested resource:
+Proposed resource:
 
 - [ ] `*PopVMObject`
 
 ---
 
-# PHASE 62 — Memory Pressure
+# Phase 62. Memory Pressure
 
 Kernel mechanism:
 
@@ -2246,13 +2096,13 @@ Userspace policy:
 - [ ] choose realms to pressure
 - [ ] choose pages to discard
 
-Suggested event:
+Proposed event:
 
 - [ ] `*POP_EVENT_MEMORY_PRESSURE`
 
 ---
 
-# PHASE 63 — CPU Resource Contracts
+# Phase 63. CPU Resource Contracts
 
 Possible Popcorn-native design:
 
@@ -2265,15 +2115,13 @@ Realm requests:
 
 Kernel validates/enforces mechanism.
 
-Suggested:
-
 - [ ] `*PopCPUGrant`
 
 Later, not required for first ExoCore.
 
 ---
 
-# PHASE 64 — Capability-Based Device Assignment
+# Phase 64. Capability-Based Device Assignment
 
 Example:
 
@@ -2299,7 +2147,7 @@ Checklist:
 
 ---
 
-# PHASE 65 — System Services
+# Phase 65. System Services
 
 Potential native services:
 
@@ -2318,17 +2166,9 @@ None need to be kernel subsystems.
 
 ---
 
-# PHASE 66 — Kernel Reduction Pass
+# Phase 66. Kernel Reduction Pass
 
-Once userspace replacements work:
-
-Review every subsystem still in Ring 0.
-
-For each ask:
-
-> Does this require privilege, or did it just start life in the kernel?
-
-Candidates to remove/move:
+Once replacements work in user space, check which operations still require Ring 0 privileges.
 
 - [ ] shell
 - [ ] filesystem naming
@@ -2345,7 +2185,7 @@ Keep only mechanisms where privilege/isolation matters.
 
 ---
 
-# PHASE 67 — \*PopCore Final Responsibilities
+# Phase 67. \*PopCore Final Responsibilities
 
 Long-term Ring 0 should primarily own:
 
@@ -2368,7 +2208,7 @@ Everything else becomes negotiable.
 
 ---
 
-# PHASE 68 — Compatibility Layer
+# Phase 68. Compatibility Layer
 
 Only after native design is clear.
 
@@ -2385,7 +2225,7 @@ Popcorn's native API should remain first-class.
 
 ---
 
-# PHASE 69 — Application Ecosystem
+# Phase 69. Application Ecosystem
 
 Build several native programs specifically to prove that Popcorn has value independent of Linux.
 
@@ -2405,7 +2245,7 @@ At least some should use native capability APIs rather than compatibility wrappe
 
 ---
 
-# PHASE 70 — Development Environment
+# Phase 70. Development Environment
 
 Long-term:
 
@@ -2424,7 +2264,7 @@ Eventually:
 
 ---
 
-# PHASE 71 — Self Hosting
+# Phase 71. Self Hosting
 
 Far-future milestone:
 
@@ -2436,17 +2276,11 @@ Far-future milestone:
 - [ ] build `*LibPop` on Popcorn
 - [ ] build kernel components on Popcorn
 
-This is not necessary for a credible OS, but it is an excellent maturity milestone.
-
 ---
 
-# PHASE 72 — v1.0 Definition
+# Phase 72. v1.0 Definition
 
-Do not define v1.0 as “has as many features as Linux.”
-
-Define v1.0 around **your architecture**.
-
-Suggested v1.0 requirements:
+Proposed release criteria
 
 - [ ] GRUB boot
 - [ ] native UEFI boot
@@ -2478,129 +2312,50 @@ Suggested v1.0 requirements:
 
 ---
 
-# YOUR CURRENT CRITICAL PATH
+# Implementation order
 
-Do not look at all 72 phases every day.
-
-For **right now**, your queue is:
-
-- [ ] **1. Fix real-hardware storage writes**
-- [ ] **2. Fix PIC cascade configuration**
-- [ ] **3. Fix PIT polling time accounting**
-- [ ] **4. Verify `-mno-red-zone`**
-- [ ] **5. Build one normalized `*PopFrame` interrupt frame**
-- [ ] **6. Normalize ASM interrupt entry**
-- [ ] **7. Fix stack alignment before ASM → C calls**
-- [ ] **8. Move timer preemption to interrupt-frame context switching**
-- [ ] **9. Add `*PopTaskEntry` trampoline**
-- [ ] **10. Stress-test kernel multitasking**
-- [ ] **11. Clean GDT selector definitions**
-- [ ] **12. Add user code/data descriptors**
-- [ ] **13. Create separate per-task kernel stacks**
-- [ ] **14. Update `TSS.RSP0` during switches**
-- [ ] **15. Implement user-page mapping**
-- [ ] **16. Hard-code one Ring-3 test program**
-- [ ] **17. `iretq` into CPL3**
-- [ ] **18. Make a user protection fault kill only the user task**
-- [ ] **19. Repair `int 0x80`**
-- [ ] **20. Round-trip Ring 3 → Ring 0 → Ring 3**
-- [ ] **21. Implement `*PopCopyIn` / `*PopCopyOut`**
-- [ ] **22. Build `*PopRealm`**
-- [ ] **23. Load ELF64 from FAT32**
-- [ ] **24. Run two isolated ELF programs**
-- [ ] **25. Build minimal `*LibPop`**
-- [ ] **26. Introduce `*PopCap`**
-- [ ] **27. Put memory behind capabilities**
-- [ ] **28. Implement `*PopEvent`**
-- [ ] **29. Implement `*PopPort` IPC**
-- [ ] **30. Implement capability delegation**
-- [ ] **31. Implement capability revocation**
-- [ ] **32. Freeze `*ExoABI v0`**
-- [ ] **33. Move malloc policy into `*LibPop`**
-- [ ] **34. Move FD policy into `*LibPop`**
-- [ ] **35. Give filesystem raw `*PopBlock` resources**
-- [ ] **36. Start moving filesystem policy to Ring 3**
-- [ ] **37. Introduce service discovery**
-- [ ] **38. Move shell to Ring 3**
-- [ ] **39. Add ACPI/APIC**
-- [ ] **40. Expose safe IRQ/MMIO capabilities**
-- [ ] **41. Move one noncritical driver into Ring 3**
-- [ ] **42. Build `*PopNet`**
-- [ ] **43. Build `*PopGraph`**
-- [ ] **44. Build `*PopPkg` / `*PopManifest`**
-- [ ] **45. Reduce Ring-0 code into final `*PopCore`**
-
----
-
-# The milestones to remember
-
-When overwhelmed, ignore the whole document and remember only this:
-
-```text
-CURRENT POPCORN
-      │
-      ▼
-Hardware reliable
-      │
-      ▼
-Interrupts correct
-      │
-      ▼
-Context switching correct
-      │
-      ▼
-Ring 3
-      │
-      ▼
-Safe syscalls
-      │
-      ▼
-ELF applications
-      │
-      ▼
-Process/realm isolation
-      │
-      ▼
-Capabilities
-      │
-      ▼
-Memory as a resource
-      │
-      ▼
-Events + IPC
-      │
-      ▼
-*ExoABI
-      │
-      ▼
-*LibPop
-      │
-      ▼
-Policy moves out of kernel
-      │
-      ▼
-Userspace services/drivers
-      │
-      ▼
-*PopCore
-```
-
-The point where Popcorn becomes meaningfully different from a traditional monolithic hobby OS is not merely Ring 3.
-
-It is this transition:
-
-```text
-Traditional kernel:
-
-"Tell me what operation you want and
-I will perform the OS policy for you."
-
-             ↓
-
-Popcorn ExoCore:
-
-"Here are the protected resources you own.
-Build the abstraction you want."
-```
-
-That should remain the architectural test for every major feature you add.
+- [ ] 1. Fix real-hardware storage writes
+- [ ] 2. Fix PIC cascade configuration
+- [ ] 3. Fix PIT polling time accounting
+- [ ] 4. Verify `-mno-red-zone`
+- [ ] 5. Build one normalized `*PopFrame` interrupt frame
+- [ ] 6. Normalize ASM interrupt entry
+- [ ] 7. Fix stack alignment before ASM → C calls
+- [ ] 8. Move timer preemption to interrupt-frame context switching
+- [ ] 9. Add `*PopTaskEntry` trampoline
+- [ ] 10. Stress-test kernel multitasking
+- [ ] 11. Clean GDT selector definitions
+- [ ] 12. Add user code/data descriptors
+- [ ] 13. Create separate per-task kernel stacks
+- [ ] 14. Update `TSS.RSP0` during switches
+- [ ] 15. Implement user-page mapping
+- [ ] 16. Hard-code one Ring-3 test program
+- [ ] 17. `iretq` into CPL3
+- [ ] 18. Make a user protection fault kill only the user task
+- [ ] 19. Repair `int 0x80`
+- [ ] 20. Round-trip Ring 3 → Ring 0 → Ring 3
+- [ ] 21. Implement `*PopCopyIn` / `*PopCopyOut`
+- [ ] 22. Build `*PopRealm`
+- [ ] 23. Load ELF64 from FAT32
+- [ ] 24. Run two isolated ELF programs
+- [ ] 25. Build minimal `*LibPop`
+- [ ] 26. Introduce `*PopCap`
+- [ ] 27. Put memory behind capabilities
+- [ ] 28. Implement `*PopEvent`
+- [ ] 29. Implement `*PopPort` IPC
+- [ ] 30. Implement capability delegation
+- [ ] 31. Implement capability revocation
+- [ ] 32. Freeze `*ExoABI v0`
+- [ ] 33. Move malloc policy into `*LibPop`
+- [ ] 34. Move FD policy into `*LibPop`
+- [ ] 35. Give filesystem raw `*PopBlock` resources
+- [ ] 36. Start moving filesystem policy to Ring 3
+- [ ] 37. Introduce service discovery
+- [ ] 38. Move shell to Ring 3
+- [ ] 39. Add ACPI/APIC
+- [ ] 40. Expose safe IRQ/MMIO capabilities
+- [ ] 41. Move one noncritical driver into Ring 3
+- [ ] 42. Build `*PopNet`
+- [ ] 43. Build `*PopGraph`
+- [ ] 44. Build `*PopPkg` / `*PopManifest`
+- [ ] 45. Reduce Ring-0 code into final `*PopCore`
